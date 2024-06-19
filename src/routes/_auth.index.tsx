@@ -32,7 +32,7 @@ function AllTasks() {
 
   return (
     <>
-      <Tasks type="index" tasks={tasks} />
+      <Tasks type="all" tasks={tasks} />
       <Outlet />
     </>
   )
