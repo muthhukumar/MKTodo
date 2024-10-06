@@ -1,7 +1,7 @@
-import toast from "react-hot-toast"
 import {ErrorType} from "./error"
 import {CancelTokenSource} from "axios"
 import {v4 as uuidv4} from "uuid"
+import {logger} from "./logger"
 
 type Task<T> = () => Promise<T>
 
@@ -19,10 +19,16 @@ class APITask<T> {
 
   async execute(): Promise<T> {
     if (this.retries === 1) {
+      logger.info("First retry")
+
       await new Promise(res => setTimeout(res, 1000))
     } else if (this.retries === 2) {
+      logger.info("Second retry")
+
       await new Promise(res => setTimeout(res, 2000))
     } else if (this.retries >= 3) {
+      logger.info("Third retry")
+
       await new Promise(res => setTimeout(res, 5000))
     }
 
@@ -36,21 +42,33 @@ function retry(e: unknown): boolean {
 
   try {
     if (error.status === 422) {
+      logger.info("Check Retry: status 422")
+
       return false
     }
 
     if (error.error.code === "request_rate_limited") {
+      logger.info("Check Retry: Request late limited")
+
       return false
     }
 
     if (error.error.code === "validation_failed") {
+      logger.info("Check Retry: Request late limited")
+
       return false
     }
 
     if (error.error.code === "request_cancelled") {
+      logger.info("Check Retry: Request cancelled")
+
       return false
     }
-  } catch (error) {}
+  } catch (error) {
+    logger.error("Retry fn thrown:", JSON.stringify(error))
+  }
+
+  logger.info("Request failed due to unknown error. Retrying...")
 
   return true
 }
@@ -90,15 +108,18 @@ class AsyncAPITaskQueue {
       resolve(await task.execute())
     } catch (error) {
       if (!retry(error)) {
+        logger.info("Known error. Rejecting the request.", JSON.stringify(error))
+
         return reject(error)
       }
 
       if (task.retries >= 3) {
-        toast.error("Task failed after 3 tries. Code: R:91")
+        logger.info("Task failed after 3 tires.")
+
         reject(error)
       } else {
         task.retries++
-        toast.error("Request failed. Retrying... Code: RF:101")
+        logger.info("Request failed. Retrying...")
 
         this.queue.push({task, resolve, reject})
       }
@@ -120,6 +141,8 @@ class AsyncAPITaskQueue {
       this.queue = this.queue.filter(t => {
         if (t.task.id === id) {
           t.task.cancelTokenSource?.cancel()
+
+          logger.info("Similar request found. Cancelling existing one.")
           return true
         }
 
@@ -128,11 +151,14 @@ class AsyncAPITaskQueue {
 
       this.activeRequests.forEach(aq => {
         if (aq.task.id === id) {
+          logger.info("Similar active request found. Cancelling existing one.")
+
           aq.task.cancelTokenSource?.cancel()
         }
       })
 
       this.queue.push({task: new APITask(task, id, abortController), resolve, reject})
+
       this.processQueue()
     })
   }
@@ -140,6 +166,7 @@ class AsyncAPITaskQueue {
   enqueue<T>(task: Task<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.queue.push({task: new APITask(task), resolve, reject})
+
       this.processQueue()
     })
   }
