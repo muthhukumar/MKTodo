@@ -6,7 +6,7 @@ import {TbHomeCheck, TbSettings} from "react-icons/tb"
 import {CiCalendarDate} from "react-icons/ci"
 import {Link, useLocation} from "@tanstack/react-router"
 import {twMerge} from "tailwind-merge"
-import {Divider, FeatureFlag, SearchBar} from "."
+import {CreateListInput, Divider, FeatureFlag, SearchBar} from "."
 import {usePing} from "~/utils/hooks"
 import {MdOutlineChecklist} from "react-icons/md"
 import {useLists} from "~/utils/list/hooks"
@@ -69,7 +69,7 @@ export default function Sidebar({className}: {className?: string}) {
         <p className="mt-4">{location.href}</p>
       </div>
       <Divider />
-      <div className="flex flex-col gap-2 px-5">
+      <div className="flex flex-col gap-2 px-4">
         {lists.map(l => {
           return (
             <Link
@@ -84,7 +84,8 @@ export default function Sidebar({className}: {className?: string}) {
           )
         })}
       </div>
-      <p id="activeRequestCount"></p>
+      <CreateListInput />
+      <Divider />
       {online !== null && !online && (
         <p
           className={clsx(
